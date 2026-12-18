@@ -4,6 +4,7 @@
  */
 
 import { chooseOpponentPlay } from './ai.js';
+import { CardMotion } from './anim.js';
 import { sound } from './audio.js';
 import { SUITS } from './cards.js';
 import { EffectsManager } from './effects.js';
@@ -15,6 +16,7 @@ const ctx = canvas.getContext('2d');
 const statusEl = document.getElementById('status');
 
 const effects = new EffectsManager();
+const motion = new CardMotion();
 let state = createMatchState(1);
 state.screen = 'title';
 
@@ -148,8 +150,14 @@ function handleAction(hit) {
         effects.spawnFloater(view.width * 0.5, view.height * 0.72, '+1 Mana  +1 Card', '#60a5fa', 18);
       }
     } else {
+      const box = hitboxes.find((b) => b.id === hit.id);
       const res = playCard(state, 'player', hit.uid);
-      if (res.ok) applyPlayFeedback(res);
+      if (res.ok) {
+        if (box) {
+          motion.launchFlight(res.card, box.x, box.y, view.width * 0.5 - 65, view.height * 0.48 - 92);
+        }
+        applyPlayFeedback(res);
+      }
     }
   }
 }
@@ -298,7 +306,9 @@ function frame(ts) {
   }
 
   effects.update(dt);
-  hitboxes = renderGame(ctx, state, effects, view, ts / 1000, hoverId, sound.muted);
+  const hoveredUid = hoverId && hoverId.startsWith('card:') ? hoverId.slice(5) : null;
+  motion.update(dt, state.player.hand, hoveredUid);
+  hitboxes = renderGame(ctx, state, effects, motion, view, ts / 1000, hoverId, sound.muted);
   requestAnimationFrame(frame);
 }
 

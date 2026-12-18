@@ -3,8 +3,11 @@
  * Draws the table, custom suit emblems, procedural card art, HUD, title, rules, win, and loss screens.
  */
 
+import { createStarfield, easeOutCubic } from './anim.js';
 import { CARD_TEMPLATES, RELICS, RELIC_ORDER, SUITS, SUIT_ORDER } from './cards.js';
 import { previewCardBonuses } from './engine.js';
+
+const STARS = createStarfield(80);
 
 /**
  * Draws a rounded rectangle path.
@@ -386,6 +389,15 @@ function drawTableBackground(ctx, W, H, time) {
   bg.addColorStop(1, '#070a12');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
+
+  // Twinkling cosmic starfield
+  for (const s of STARS) {
+    const alpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(time * s.speed + s.phase));
+    ctx.fillStyle = `rgba(226, 232, 240, ${alpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(s.nx * W, s.ny * H, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Astrolabe brass rings in center
   ctx.save();
@@ -813,7 +825,7 @@ function renderEndOverlay(ctx, state, W, H, hitboxes, hoverId) {
 /**
  * Main frame render entry point. Returns hitboxes for pointer interaction.
  */
-export function renderGame(ctx, state, effects, view, time, hoverId, muted) {
+export function renderGame(ctx, state, effects, motion, view, time, hoverId, muted) {
   const { width: W, height: H } = view;
   const hitboxes = [];
 
@@ -988,10 +1000,11 @@ export function renderGame(ctx, state, effects, view, time, hoverId, muted) {
   pHand.forEach((card, i) => {
     const id = `card:${card.uid}`;
     const isHovered = hoverId === id;
+    const lift = motion ? motion.getHover(card.uid) : (isHovered ? 1 : 0);
     const affordable = state.turn === 'player' && card.cost <= state.player.mana;
     const { resonance, counterBreak } = previewCardBonuses(state, 'player', card);
     const cx = handStartX + i * spacing;
-    const cy = isHovered ? handBaseY - 22 : handBaseY;
+    const cy = handBaseY - lift * 24;
 
     drawCard(ctx, card, cx, cy, pCardW, pCardH, {
       playable: affordable,
@@ -999,7 +1012,7 @@ export function renderGame(ctx, state, effects, view, time, hoverId, muted) {
       resonance,
       counterBreak,
       cycleMode: state.cycleMode,
-      scale: isHovered ? 1.05 : 1,
+      scale: 1 + lift * 0.06,
     });
 
     hitboxes.push({
@@ -1012,6 +1025,47 @@ export function renderGame(ctx, state, effects, view, time, hoverId, muted) {
       h: pCardH,
     });
   });
+
+  // Flying cards animating into the Clash Arena
+  if (motion && motion.flights.length > 0) {
+    for (const f of motion.flights) {
+      const t = easeOutCubic(f.progress);
+      const fx = f.fromX + (f.toX - f.fromX) * t;
+      const fy = f.fromY + (f.toY - f.fromY) * t;
+      drawCard(ctx, f.card, fx, fy, centerCardW, centerCardH, {
+        playable: true,
+        scale: 0.92 + 0.08 * t,
+      });
+    }
+  }
+
+  // Tactical Hover Preview Pill (shows computed bonuses when hovering a card)
+  if (hoverId && hoverId.startsWith('card:') && state.screen === 'play') {
+    const hUid = hoverId.slice(5);
+    const hCard = pHand.find((c) => c.uid === hUid);
+    if (hCard) {
+      const { resonance, counterBreak } = previewCardBonuses(state, 'player', hCard);
+      const parts = [hCard.name, `Cost ${hCard.cost}`];
+      if (resonance) parts.push(`Resonance (${SUITS[hCard.suit].resonanceText})`);
+      if (counterBreak) parts.push('Counter-Break (+3 Dmg & Shatter 50% Ward)');
+      if (!resonance && !counterBreak) parts.push(hCard.desc);
+      const tip = parts.join('  •  ');
+      const tw = Math.min(W - 40, Math.max(260, tip.length * 7.2 + 28));
+      const tx = W * 0.5 - tw / 2;
+      const ty = H * 0.67;
+      roundRectPath(ctx, tx, ty, tw, 26, 13);
+      ctx.fillStyle = 'rgba(10, 15, 28, 0.9)';
+      ctx.fill();
+      ctx.strokeStyle = counterBreak ? '#fbbf24' : resonance ? '#38bdf8' : 'rgba(148, 163, 184, 0.45)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '600 12px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tip, W * 0.5, ty + 13.5);
+    }
+  }
 
   // Particles & Floating Combat Text
   for (const p of effects.particles) {
