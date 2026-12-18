@@ -53,6 +53,35 @@ export const SUITS = {
 export const SUIT_ORDER = ['pyre', 'verdant', 'tide', 'bastion'];
 
 /**
+ * Selectable Astral Relics that customize each match's strategy.
+ */
+export const RELICS = {
+  sunfire_lens: {
+    id: 'sunfire_lens',
+    name: 'Sunfire Lens',
+    suit: 'pyre',
+    short: '+2 Dmg on 1st Counter/Pyre',
+    desc: 'First Pyre or Counter-Break each turn deals +2 bonus damage.',
+  },
+  clockwork_aegis: {
+    id: 'clockwork_aegis',
+    name: 'Clockwork Aegis',
+    suit: 'bastion',
+    short: 'Start +4 Ward, +1 on Cycle',
+    desc: 'Start the duel with 4 Ward. Cycling a card grants +1 Ward.',
+  },
+  aether_prism: {
+    id: 'aether_prism',
+    name: 'Aether Prism',
+    suit: 'tide',
+    short: '2 Resonances = +1 Mana',
+    desc: 'Every 2 Resonances triggered refunds +1 Mana immediately.',
+  },
+};
+
+export const RELIC_ORDER = ['sunfire_lens', 'clockwork_aegis', 'aether_prism'];
+
+/**
  * Returns true if attackerSuit counters defenderSuit on the Astrolabe wheel:
  * Pyre > Verdant > Tide > Bastion > Pyre.
  */

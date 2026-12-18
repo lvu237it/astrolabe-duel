@@ -38,8 +38,9 @@ function resizeCanvas() {
 }
 
 function startNewMatch(seed = Date.now()) {
+  const chosenRelic = state.relicId || 'sunfire_lens';
   effects.reset();
-  state = createMatchState(seed);
+  state = createMatchState(seed, chosenRelic);
   state.screen = 'play';
   aiTimer = 0;
   announce('Match started. Your turn.');
@@ -47,12 +48,18 @@ function startNewMatch(seed = Date.now()) {
 
 function applyPlayFeedback(outcome) {
   if (!outcome || !outcome.ok) return;
-  const { card, targetKey, resonance, counterBreak, dmg, wardGain, healGain } = outcome;
+  const { card, targetKey, resonance, counterBreak, astralSurge, dmg, wardGain, healGain } = outcome;
   const W = view.width;
   const H = view.height;
   const suitColor = SUITS[card.suit].color;
 
   sound.cardPlay();
+  if (astralSurge) {
+    sound.resonance();
+    effects.triggerShake(12);
+    effects.spawnBurst(W * 0.5, H * 0.48, '#38bdf8', 28, 280);
+    effects.spawnFloater(W * 0.5, H * 0.31, 'ASTRAL SURGE! (+2 DMG / +2 WARD)', '#7dd3fc', 22);
+  }
   if (counterBreak) {
     sound.counterBreak();
     effects.triggerShake(11);
@@ -95,6 +102,12 @@ function applyPlayFeedback(outcome) {
 
 function handleAction(hit) {
   if (!hit) return;
+
+  if (hit.type === 'relic' && state.screen === 'title') {
+    state.relicId = hit.relicId;
+    sound.cardHover();
+    return;
+  }
 
   if (hit.type === 'button') {
     if (hit.id === 'start' || hit.id === 'restart') {
@@ -223,19 +236,21 @@ function applyShotQueryIfPresent() {
     state = createMatchState(seed);
     state.screen = 'title';
   } else if (shot === 'play') {
-    state = createMatchState(seed);
+    state = createMatchState(seed, 'sunfire_lens');
     state.round = 3;
+    state.chainPips = 1;
     state.player.mana = 4;
     state.player.maxMana = 4;
     state.player.hp = 21;
-    state.player.ward = 3;
+    state.player.ward = 4;
     state.opponent.hp = 16;
     state.opponent.ward = 4;
     const lead = state.player.hand[0];
     if (lead) playCard(state, 'player', lead.uid);
     state.player.mana = 4;
+    effects.spawnBurst(view.width * 0.5, view.height * 0.48, '#fbbf24', 18, 120);
     state.log = [
-      'You played Solar Lance [COUNTER-BREAK (+3 DMG)]',
+      'You played Forge Nova [COUNTER-BREAK!]',
       'Vespera played Brass Buckler (+4 Ward)',
       'Round 3 — Your Turn',
     ];

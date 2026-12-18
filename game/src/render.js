@@ -3,7 +3,7 @@
  * Draws the table, custom suit emblems, procedural card art, HUD, title, rules, win, and loss screens.
  */
 
-import { CARD_TEMPLATES, SUITS, SUIT_ORDER } from './cards.js';
+import { CARD_TEMPLATES, RELICS, RELIC_ORDER, SUITS, SUIT_ORDER } from './cards.js';
 import { previewCardBonuses } from './engine.js';
 
 /**
@@ -105,39 +105,50 @@ export function drawSuitEmblem(ctx, suitId, cx, cy, r) {
 }
 
 /**
- * Draws bespoke procedural vector art inside a card's illustration window.
+ * Draws bespoke multi-layered procedural vector art inside a card's illustration window.
  */
 function drawCardArt(ctx, card, cx, cy, w, h) {
   const suit = SUITS[card.suit];
   ctx.save();
   ctx.translate(cx, cy);
 
-  // Subtle radial glow behind artwork
-  const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, w * 0.65);
+  // Cosmic radial glow & subtle horizon line
+  const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, w * 0.72);
   grad.addColorStop(0, suit.glow);
   grad.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = grad;
   ctx.fillRect(-w / 2, -h / 2, w, h);
 
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(0, 0, Math.min(w, h) * 0.44, 0, Math.PI * 2);
+  ctx.stroke();
+
   ctx.strokeStyle = suit.color;
   ctx.fillStyle = suit.color;
   ctx.lineWidth = 2.2;
 
-  const r = Math.min(w, h) * 0.34;
+  const r = Math.min(w, h) * 0.36;
   if (card.art === 'dart' || card.art === 'lance') {
+    // Blazing spear with trailing embers
     ctx.beginPath();
-    ctx.moveTo(0, -r * 1.15);
-    ctx.lineTo(r * 0.42, r * 0.35);
-    ctx.lineTo(0, r * 0.1);
-    ctx.lineTo(-r * 0.42, r * 0.35);
+    ctx.moveTo(0, -r * 1.2);
+    ctx.lineTo(r * 0.44, r * 0.38);
+    ctx.lineTo(0, r * 0.14);
+    ctx.lineTo(-r * 0.44, r * 0.38);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = '#fff5d6';
     ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.2, r * 0.16, 0, Math.PI * 2);
+    ctx.fill();
   } else if (card.art === 'nova') {
-    for (let i = 0; i < 8; i++) {
-      const a = (Math.PI * i) / 4;
-      const len = i % 2 === 0 ? r * 1.1 : r * 0.65;
+    for (let i = 0; i < 12; i++) {
+      const a = (Math.PI * i) / 6;
+      const len = i % 2 === 0 ? r * 1.18 : r * 0.68;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
@@ -145,33 +156,36 @@ function drawCardArt(ctx, card, cx, cy, w, h) {
     }
     ctx.fillStyle = '#fff3b0';
     ctx.beginPath();
-    ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2);
+    ctx.arc(0, 0, r * 0.38, 0, Math.PI * 2);
     ctx.fill();
   } else if (card.art === 'thorn' || card.art === 'fang') {
     ctx.beginPath();
-    ctx.moveTo(-r * 0.7, r * 0.5);
-    ctx.quadraticCurveTo(-r * 0.1, -r * 1.0, r * 0.75, -r * 0.6);
-    ctx.quadraticCurveTo(r * 0.2, r * 0.2, -r * 0.7, r * 0.5);
+    ctx.moveTo(-r * 0.85, r * 0.55);
+    ctx.quadraticCurveTo(-r * 0.1, -r * 1.05, r * 0.85, -r * 0.65);
+    ctx.quadraticCurveTo(r * 0.22, r * 0.25, -r * 0.85, r * 0.55);
     ctx.fill();
     ctx.strokeStyle = '#d1fae5';
     ctx.stroke();
+    ctx.fillStyle = '#a7f3d0';
+    ctx.beginPath();
+    ctx.arc(r * 0.25, -r * 0.25, r * 0.14, 0, Math.PI * 2);
+    ctx.fill();
   } else if (card.art === 'leaf') {
-    drawSuitEmblem(ctx, 'verdant', 0, 0, r * 0.95);
+    drawSuitEmblem(ctx, 'verdant', 0, 0, r * 1.02);
   } else if (card.art === 'ripple' || card.art === 'wave' || card.art === 'surge') {
     for (let i = 0; i < 3; i++) {
       ctx.beginPath();
-      ctx.arc(0, 0, r * (0.4 + i * 0.28), 0, Math.PI * 2);
-      ctx.globalAlpha = 0.85 - i * 0.22;
+      ctx.arc(0, 0, r * (0.38 + i * 0.3), 0, Math.PI * 2);
+      ctx.globalAlpha = 0.9 - i * 0.22;
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
     ctx.fillStyle = '#cffafe';
     ctx.beginPath();
-    ctx.arc(0, 0, r * 0.24, 0, Math.PI * 2);
+    ctx.arc(0, 0, r * 0.26, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    // Bastion shield variants
-    drawSuitEmblem(ctx, 'bastion', 0, 0, r * 0.95);
+    drawSuitEmblem(ctx, 'bastion', 0, 0, r * 1.02);
   }
   ctx.restore();
 }
@@ -395,28 +409,73 @@ function drawTableBackground(ctx, W, H, time) {
 }
 
 /**
- * Draws a life/ward/mana HUD panel for either player or opponent.
+ * Draws a bespoke character portrait emblem (Astral Tactician or Vespera).
+ */
+function drawAvatar(ctx, cx, cy, r, isPlayer) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fillStyle = isPlayer ? '#0c2340' : '#2d1222';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = isPlayer ? '#38bdf8' : '#fb7185';
+  ctx.stroke();
+
+  if (isPlayer) {
+    // Star-hooded Tactician silhouette
+    ctx.fillStyle = '#7dd3fc';
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.12, r * 0.36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.58, r * 0.65);
+    ctx.quadraticCurveTo(0, r * 0.05, r * 0.58, r * 0.65);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    // Vespera Clockwork Archivist (crescent visor & brass halo)
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.1, r * 0.55, Math.PI * 1.1, Math.PI * 1.9);
+    ctx.stroke();
+    ctx.fillStyle = '#fda4af';
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.1, r * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(-r * 0.24, -r * 0.16, r * 0.48, r * 0.12);
+  }
+  ctx.restore();
+}
+
+/**
+ * Draws a life/ward/mana HUD panel with avatar and glowing Mana gems.
  */
 function drawStatusPanel(ctx, side, x, y, w, h, isPlayer, flashAmount) {
   ctx.save();
   roundRectPath(ctx, x, y, w, h, 12);
-  ctx.fillStyle = flashAmount > 0 ? `rgba(239, 68, 68, ${0.25 + flashAmount * 0.35})` : 'rgba(13, 18, 32, 0.86)';
+  ctx.fillStyle = flashAmount > 0 ? `rgba(239, 68, 68, ${0.25 + flashAmount * 0.35})` : 'rgba(13, 18, 32, 0.88)';
   ctx.fill();
-  ctx.strokeStyle = isPlayer ? 'rgba(56, 189, 248, 0.45)' : 'rgba(244, 63, 94, 0.45)';
+  ctx.strokeStyle = isPlayer ? 'rgba(56, 189, 248, 0.5)' : 'rgba(244, 63, 94, 0.5)';
   ctx.lineWidth = 1.6;
   ctx.stroke();
 
+  // Avatar
+  drawAvatar(ctx, x + 28, y + 32, 18, isPlayer);
+
   // Name
   ctx.fillStyle = '#f1f5f9';
-  ctx.font = '700 14px system-ui, sans-serif';
+  ctx.font = '700 13.5px system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText(side.name, x + 14, y + 10);
+  ctx.fillText(side.name, x + 54, y + 10);
 
   // HP Bar
-  const barX = x + 14;
-  const barY = y + 32;
-  const barW = w - 28;
+  const barX = x + 54;
+  const barY = y + 31;
+  const barW = w - 68;
   const barH = 18;
   roundRectPath(ctx, barX, barY, barW, barH, 9);
   ctx.fillStyle = '#1e293b';
@@ -435,15 +494,26 @@ function drawStatusPanel(ctx, side, x, y, w, h, isPlayer, flashAmount) {
   ctx.textBaseline = 'middle';
   ctx.fillText(`HP ${side.hp} / ${side.maxHp}`, barX + barW / 2, barY + barH / 2 + 0.5);
 
-  // Bottom row: Ward + Mana + Deck
-  const rowY = y + 60;
+  // Bottom row: Ward + Mana Gems + Deck
+  const rowY = y + 64;
   ctx.textAlign = 'left';
-  ctx.font = '700 13px system-ui, sans-serif';
+  ctx.font = '700 12.5px system-ui, sans-serif';
   ctx.fillStyle = '#fbbf24';
-  ctx.fillText(`WARD: ${side.ward}`, x + 14, rowY);
+  ctx.fillText(`WARD ${side.ward}`, x + 14, rowY);
 
-  ctx.fillStyle = '#60a5fa';
-  ctx.fillText(`MANA: ${side.mana}/${side.maxMana}`, x + 106, rowY);
+  // Glowing Mana Gems
+  const gemStartX = x + 94;
+  for (let i = 0; i < side.maxMana; i++) {
+    const gx = gemStartX + i * 14;
+    const filled = i < side.mana;
+    ctx.beginPath();
+    ctx.arc(gx, rowY, 5, 0, Math.PI * 2);
+    ctx.fillStyle = filled ? '#38bdf8' : '#1e293b';
+    ctx.fill();
+    ctx.strokeStyle = filled ? '#bae6fd' : '#475569';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
 
   ctx.fillStyle = '#94a3b8';
   ctx.textAlign = 'right';
@@ -532,9 +602,9 @@ function drawButton(ctx, hitboxes, id, x, y, w, h, label, opts = {}) {
 }
 
 /**
- * Renders the Title Screen.
+ * Renders the Title Screen with Relic selector.
  */
-function renderTitleScreen(ctx, W, H, time, hitboxes, hoverId, muted) {
+function renderTitleScreen(ctx, state, W, H, time, hitboxes, hoverId, muted) {
   drawTableBackground(ctx, W, H, time);
 
   // Decorative fanned showcase cards
@@ -544,15 +614,15 @@ function renderTitleScreen(ctx, W, H, time, hitboxes, hoverId, muted) {
     CARD_TEMPLATES[7], // Undertow (Tide)
     CARD_TEMPLATES[11], // Citadel Slam (Bastion)
   ];
-  const cardW = Math.min(144, W * 0.13);
+  const cardW = Math.min(134, W * 0.12);
   const cardH = cardW * 1.42;
-  const baseY = H * 0.46;
+  const baseY = H * 0.37;
   showcase.forEach((tpl, i) => {
     const offset = i - 1.5;
     const cx = W * 0.5 + offset * (cardW * 1.06) - cardW / 2;
-    const cy = baseY + Math.abs(offset) * 12 + Math.sin(time * 1.8 + i) * 4;
+    const cy = baseY + Math.abs(offset) * 10 + Math.sin(time * 1.8 + i) * 3;
     drawCard(ctx, tpl, cx, cy, cardW, cardH, {
-      angle: offset * 0.06,
+      angle: offset * 0.055,
       playable: true,
       resonance: i === 2,
       counterBreak: i === 0,
@@ -563,38 +633,67 @@ function renderTitleScreen(ctx, W, H, time, hitboxes, hoverId, muted) {
   ctx.save();
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fbbf24';
-  ctx.font = '800 14px system-ui, sans-serif';
-  ctx.fillText('ORIGINAL TACTICAL CARD GAME', W * 0.5, H * 0.11);
+  ctx.font = '800 13px system-ui, sans-serif';
+  ctx.fillText('ORIGINAL TACTICAL CARD GAME', W * 0.5, H * 0.08);
 
   ctx.fillStyle = '#f8fafc';
-  ctx.font = `900 ${Math.min(54, Math.round(W * 0.048))}px system-ui, sans-serif`;
-  ctx.fillText('ASTROLABE', W * 0.5, H * 0.19);
+  ctx.font = `900 ${Math.min(50, Math.round(W * 0.045))}px system-ui, sans-serif`;
+  ctx.fillText('ASTROLABE', W * 0.5, H * 0.15);
 
   ctx.fillStyle = '#93c5fd';
-  ctx.font = `600 ${Math.min(22, Math.round(W * 0.022))}px system-ui, sans-serif`;
-  ctx.fillText('Four-Suit Duel  •  Resonance & Counter-Break', W * 0.5, H * 0.25);
+  ctx.font = `600 ${Math.min(20, Math.round(W * 0.02))}px system-ui, sans-serif`;
+  ctx.fillText('Four-Suit Duel  •  Resonance, Relics & Counter-Break', W * 0.5, H * 0.21);
 
   // Suit legend strip
-  const legendY = H * 0.34;
+  const legendY = H * 0.285;
   SUIT_ORDER.forEach((sId, idx) => {
-    const sx = W * 0.5 + (idx - 1.5) * 140;
-    drawSuitEmblem(ctx, sId, sx - 36, legendY, 12);
+    const sx = W * 0.5 + (idx - 1.5) * 136;
+    drawSuitEmblem(ctx, sId, sx - 34, legendY, 11);
     ctx.fillStyle = SUITS[sId].color;
-    ctx.font = '700 14px system-ui, sans-serif';
+    ctx.font = '700 13.5px system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(SUITS[sId].name, sx - 18, legendY);
+    ctx.fillText(SUITS[sId].name, sx - 16, legendY);
   });
   ctx.restore();
 
+  // Relic Selector Strip
+  const relicW = 204;
+  const relicH = 54;
+  const relicY = H * 0.72;
+  RELIC_ORDER.forEach((rId, idx) => {
+    const relic = RELICS[rId];
+    const rx = W * 0.5 + (idx - 1) * (relicW + 14) - relicW / 2;
+    const selected = state.relicId === rId;
+    const hovered = hoverId === `relic:${rId}`;
+    ctx.save();
+    roundRectPath(ctx, rx, relicY, relicW, relicH, 10);
+    ctx.fillStyle = selected ? 'rgba(30, 58, 138, 0.85)' : 'rgba(15, 23, 42, 0.86)';
+    ctx.fill();
+    ctx.strokeStyle = selected ? '#fbbf24' : hovered ? '#93c5fd' : 'rgba(148, 163, 184, 0.35)';
+    ctx.lineWidth = selected ? 2.2 : 1.4;
+    ctx.stroke();
+
+    drawSuitEmblem(ctx, relic.suit, rx + 22, relicY + relicH / 2, 11);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = selected ? '#fde68a' : '#f1f5f9';
+    ctx.font = '700 12.5px system-ui, sans-serif';
+    ctx.fillText(relic.name, rx + 42, relicY + 20);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '500 10.5px system-ui, sans-serif';
+    ctx.fillText(relic.short, rx + 42, relicY + 38);
+    ctx.restore();
+    hitboxes.push({ type: 'relic', id: `relic:${rId}`, relicId: rId, x: rx, y: relicY, w: relicW, h: relicH });
+  });
+
   // Buttons
-  const btnW = 210;
-  const btnH = 50;
-  drawButton(ctx, hitboxes, 'start', W * 0.5 - btnW - 12, H * 0.82, btnW, btnH, 'Play Match', {
+  const btnW = 200;
+  const btnH = 46;
+  drawButton(ctx, hitboxes, 'start', W * 0.5 - btnW - 12, H * 0.85, btnW, btnH, 'Play Match', {
     primary: true,
     hovered: hoverId === 'start',
   });
-  drawButton(ctx, hitboxes, 'rules', W * 0.5 + 12, H * 0.82, btnW, btnH, 'How to Play', {
+  drawButton(ctx, hitboxes, 'rules', W * 0.5 + 12, H * 0.85, btnW, btnH, 'How to Play', {
     hovered: hoverId === 'rules',
   });
   drawButton(ctx, hitboxes, 'mute', W - 122, 18, 102, 34, muted ? 'Sound: OFF' : 'Sound: ON', {
@@ -726,7 +825,7 @@ export function renderGame(ctx, state, effects, view, time, hoverId, muted) {
   }
 
   if (state.screen === 'title') {
-    renderTitleScreen(ctx, W, H, time, hitboxes, hoverId, muted);
+    renderTitleScreen(ctx, state, W, H, time, hitboxes, hoverId, muted);
     if (state.showRules) renderRulesModal(ctx, W, H, hitboxes, hoverId);
     ctx.restore();
     return hitboxes;
@@ -789,9 +888,37 @@ export function renderGame(ctx, state, effects, view, time, hoverId, muted) {
     ctx.fillText('CLASH ARENA', W * 0.5, H * 0.48);
   }
 
-  // Counter Wheel (left)
+  // Counter Wheel + Active Relic & Astral Chain Meter (left)
   if (W >= 820) {
-    drawCounterWheel(ctx, 118, H * 0.48, 48);
+    drawCounterWheel(ctx, 118, H * 0.44, 46);
+    const relic = RELICS[state.relicId] || RELICS.sunfire_lens;
+    const rx = 24;
+    const ry = H * 0.44 + 98;
+    roundRectPath(ctx, rx, ry, 188, 66, 12);
+    ctx.fillStyle = 'rgba(13, 18, 32, 0.84)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.4)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    drawSuitEmblem(ctx, relic.suit, rx + 20, ry + 20, 9);
+    ctx.fillStyle = '#fde68a';
+    ctx.font = '700 11.5px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`RELIC: ${relic.name}`, rx + 36, ry + 24);
+
+    ctx.fillStyle = '#93c5fd';
+    ctx.font = '700 11px system-ui, sans-serif';
+    ctx.fillText('ASTRAL CHAIN:', rx + 14, ry + 48);
+    for (let p = 0; p < 2; p++) {
+      ctx.beginPath();
+      ctx.arc(rx + 122 + p * 18, ry + 44, 6, 0, Math.PI * 2);
+      ctx.fillStyle = p < state.chainPips ? '#38bdf8' : '#1e293b';
+      ctx.fill();
+      ctx.strokeStyle = p < state.chainPips ? '#e0f2fe' : '#475569';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
   }
 
   // Turn Banner & Combat Log (right of arena)

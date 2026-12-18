@@ -12,7 +12,7 @@ export const MAX_MANA_CAP = 6;
 /**
  * Creates a fresh match state with both decks shuffled and starting hands dealt.
  */
-export function createMatchState(seed = Date.now()) {
+export function createMatchState(seed = Date.now(), relicId = 'sunfire_lens') {
   const rng = createRng(seed);
   const playerDeck = createDeck(rng, 'p');
   const opponentDeck = createDeck(rng, 'o');
@@ -20,6 +20,7 @@ export function createMatchState(seed = Date.now()) {
   const state = {
     screen: 'play', // 'title' | 'play' | 'win' | 'loss'
     seed,
+    relicId,
     rng,
     round: 1,
     turn: 'player', // 'player' | 'opponent'
@@ -29,6 +30,8 @@ export function createMatchState(seed = Date.now()) {
     arenaHistory: [], // Up to 3 recent cards in center
     cycleMode: false,
     showRules: false,
+    chainPips: 0, // 0..2 Astral Chain meter; 2 triggers Astral Surge
+    sunfireUsedThisTurn: false,
     stats: {
       resonances: 0,
       counterBreaks: 0,
@@ -39,7 +42,7 @@ export function createMatchState(seed = Date.now()) {
       name: 'Astral Tactician',
       hp: MAX_HP,
       maxHp: MAX_HP,
-      ward: 0,
+      ward: relicId === 'clockwork_aegis' ? 4 : 0,
       mana: 3,
       maxMana: 3,
       cycledThisTurn: false,
@@ -167,7 +170,34 @@ export function playCard(state, actorKey, cardUid) {
     if (card.suit === 'verdant') healGain += 2;
     if (card.suit === 'tide') drawGain += 1;
     if (card.suit === 'bastion') wardGain += 3;
-    if (actorKey === 'player') state.stats.resonances += 1;
+    if (actorKey === 'player') {
+      state.stats.resonances += 1;
+      state.chainPips += 1;
+      if (state.relicId === 'aether_prism' && state.stats.resonances % 2 === 0) {
+        actor.mana += 1;
+      }
+    }
+  }
+
+  // Sunfire Lens relic: first Pyre or Counter-Break each turn deals +2 damage
+  if (
+    actorKey === 'player' &&
+    state.relicId === 'sunfire_lens' &&
+    !state.sunfireUsedThisTurn &&
+    (card.suit === 'pyre' || counterBreak) &&
+    dmg > 0
+  ) {
+    dmg += 2;
+    state.sunfireUsedThisTurn = true;
+  }
+
+  // Astral Surge when player reaches 2 Chain Pips
+  let astralSurge = false;
+  if (actorKey === 'player' && state.chainPips >= 2) {
+    state.chainPips = 0;
+    astralSurge = true;
+    dmg += 2;
+    wardGain += 2;
   }
 
   // Counter-Break bonus
@@ -243,6 +273,7 @@ export function playCard(state, actorKey, cardUid) {
     targetKey,
     resonance,
     counterBreak,
+    astralSurge,
     dmg,
     hpLost,
     wardAbsorbed,
@@ -269,6 +300,7 @@ export function cyclePlayerCard(state, cardUid) {
   p.cycledThisTurn = true;
   state.cycleMode = false;
   p.mana = Math.min(p.maxMana + 1, p.mana + 1);
+  if (state.relicId === 'clockwork_aegis') p.ward += 1;
   drawCards(p, 1, state.rng);
 
   state.log.unshift(`Cycled ${card.name} for +1 Mana & 1 Card.`);
@@ -299,6 +331,7 @@ export function beginNextTurn(state) {
     p.maxMana = Math.min(MAX_MANA_CAP, p.maxMana + 1);
     p.mana = p.maxMana;
     p.cycledThisTurn = false;
+    state.sunfireUsedThisTurn = false;
     p.ward = Math.floor(p.ward * 0.5);
     drawCards(p, 2, state.rng);
     pickOpponentIntent(state);
